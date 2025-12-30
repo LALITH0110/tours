@@ -197,13 +197,27 @@ const updateSettings = ({ maxTicketsPerStudent, fillingFastThreshold, announceme
   return settings
 }
 
-const addRegistration = ({ studentId, tourId, tickets }) => {
+const addRegistration = ({ studentId, tourId }) => {
   const tour = tours.find((t) => t.id === tourId)
   if (!tour) throw new Error("Tour not found")
   if (tour.canceled) throw new Error("Tour is canceled")
   if (tour.paused) throw new Error("Tour is paused")
+  const existingForTour = registrations.find((r) => r.studentId === studentId && r.tourId === tourId)
+  if (existingForTour) {
+    const error = new Error("Student already registered for this tour")
+    error.code = "ALREADY_REGISTERED"
+    throw error
+  }
+  const studentTourCount = new Set(
+    registrations.filter((r) => r.studentId === studentId).map((r) => r.tourId),
+  ).size
+  if (studentTourCount >= settings.maxTicketsPerStudent) {
+    const error = new Error("Student already registered for maximum tours")
+    error.code = "TOUR_LIMIT_REACHED"
+    throw error
+  }
   const remaining = tour.capacity - tour.registered
-  if (remaining < tickets) {
+  if (remaining < 1) {
     const error = new Error("Not enough capacity")
     error.code = "INSUFFICIENT_CAPACITY"
     throw error
@@ -215,19 +229,20 @@ const addRegistration = ({ studentId, tourId, tickets }) => {
     id: `reg-${crypto.randomUUID()}`,
     studentId,
     tourId,
-    tickets,
+    tickets: 1,
     code: nextCode(),
     checkedIn: false,
     createdAt: new Date().toISOString(),
   }
   registrations.push(registration)
-  tour.registered += tickets
+  tour.registered += 1
   return { registration, tour: findTour(tourId) }
 }
 
-const listRegistrations = (tourId) => {
+const listRegistrations = (tourId, studentId) => {
   return registrations
     .filter((r) => (tourId ? r.tourId === tourId : true))
+    .filter((r) => (studentId ? r.studentId === studentId : true))
     .map((r) => ({
       ...r,
       student: findStudent(r.studentId),
@@ -251,6 +266,21 @@ const toggleCheckIn = (registrationId) => {
   }
 }
 
+const removeRegistration = (registrationId) => {
+  const index = registrations.findIndex((r) => r.id === registrationId)
+  if (index === -1) return null
+  const reg = registrations[index]
+  registrations.splice(index, 1)
+  const tour = tours.find((t) => t.id === reg.tourId)
+  if (tour) {
+    tour.registered = Math.max(tour.registered - 1, 0)
+    if (reg.checkedIn) {
+      tour.checkedIn = Math.max(tour.checkedIn - 1, 0)
+    }
+  }
+  return reg
+}
+
 module.exports = {
   settings,
   listTours,
@@ -268,4 +298,5 @@ module.exports = {
   addRegistration,
   listRegistrations,
   toggleCheckIn,
+  removeRegistration,
 }

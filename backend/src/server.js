@@ -18,6 +18,7 @@ const {
   addRegistration,
   listRegistrations,
   toggleCheckIn,
+  removeRegistration,
 } = require("./data")
 
 const app = express()
@@ -151,21 +152,15 @@ app.post("/students", (req, res) => {
 })
 
 app.get("/registrations", (req, res) => {
-  const { tourId } = req.query
-  res.json({ data: listRegistrations(tourId ? String(tourId) : undefined) })
+  const { tourId, studentId } = req.query
+  res.json({
+    data: listRegistrations(tourId ? String(tourId) : undefined, studentId ? String(studentId) : undefined),
+  })
 })
 
 app.post("/registrations", (req, res) => {
-  const { tourId, tickets, studentId, student } = req.body || {}
+  const { tourId, studentId, student } = req.body || {}
   if (!tourId) return res.status(400).json({ error: "tourId is required" })
-
-  const ticketCount = Number.parseInt(tickets, 10)
-  if (!Number.isFinite(ticketCount) || ticketCount < 1) {
-    return res.status(400).json({ error: "tickets must be a positive integer" })
-  }
-  if (ticketCount > settings.maxTicketsPerStudent) {
-    return res.status(400).json({ error: `tickets cannot exceed ${settings.maxTicketsPerStudent}` })
-  }
 
   let finalStudentId = studentId
   if (!finalStudentId) {
@@ -181,11 +176,17 @@ app.post("/registrations", (req, res) => {
   }
 
   try {
-    const { registration, tour } = addRegistration({ studentId: finalStudentId, tourId, tickets: ticketCount })
+    const { registration, tour } = addRegistration({ studentId: finalStudentId, tourId })
     return res.status(201).json({ data: { registration, tour } })
   } catch (err) {
     if (err.code === "INSUFFICIENT_CAPACITY") {
       return res.status(409).json({ error: "Not enough capacity" })
+    }
+    if (err.code === "ALREADY_REGISTERED") {
+      return res.status(409).json({ error: "Student already registered for this tour" })
+    }
+    if (err.code === "TOUR_LIMIT_REACHED") {
+      return res.status(409).json({ error: "Student already registered for maximum tours" })
     }
     return res.status(400).json({ error: err.message || "Unable to create registration" })
   }
@@ -195,6 +196,12 @@ app.patch("/registrations/:id/checkin", (req, res) => {
   const updated = toggleCheckIn(req.params.id)
   if (!updated) return res.status(404).json({ error: "Registration not found" })
   res.json({ data: updated })
+})
+
+app.delete("/registrations/:id", (req, res) => {
+  const removed = removeRegistration(req.params.id)
+  if (!removed) return res.status(404).json({ error: "Registration not found" })
+  res.json({ data: removed })
 })
 
 app.use((err, _req, res, _next) => {

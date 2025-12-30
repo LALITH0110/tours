@@ -26,7 +26,8 @@ npm run dev   # or: npm start
 - `GET /students?q=` — search by name/email/studentId.
 - `POST /students` — `{ name, email, studentId }` create or return existing by email.
 - `GET /registrations?tourId=` — list registrations with student + tour details.
-- `POST /registrations` — `{ tourId, tickets, studentId? }` or `{ tourId, tickets, student: { name, email, studentId } }`; enforces capacity and max tickets per student.
+- `POST /registrations` — `{ tourId, studentId? }` or `{ tourId, student: { name, email, studentId } }`; enforces capacity and per-student tour limit.
+- Each student can register for up to 2 tours (enforced in-memory).
 - `PATCH /registrations/:id/checkin` — toggle check-in and update tour counts.
 
 ## Notes

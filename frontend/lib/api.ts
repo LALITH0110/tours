@@ -81,9 +81,10 @@ export const apiClient = {
     api<Student>("/students", { method: "POST", body: JSON.stringify(payload) }),
   listRegistrations: (tourId?: string) =>
     api<Registration[]>(`/registrations${tourId ? `?tourId=${encodeURIComponent(tourId)}` : ""}`),
+  listRegistrationsByStudent: (studentId: string) =>
+    api<Registration[]>(`/registrations?studentId=${encodeURIComponent(studentId)}`),
   createRegistration: (payload: {
     tourId: string
-    tickets: number
     studentId?: string
     student?: Pick<Student, "name" | "email" | "studentId">
   }) =>
@@ -93,4 +94,6 @@ export const apiClient = {
     }),
   toggleCheckIn: (registrationId: string) =>
     api<Registration>(`/registrations/${registrationId}/checkin`, { method: "PATCH" }),
+  deleteRegistration: (registrationId: string) =>
+    api<Registration>(`/registrations/${registrationId}`, { method: "DELETE" }),
 }
